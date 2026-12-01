@@ -11,6 +11,8 @@ interface ConcurrencyQueueOptions {
  * @param {Object} options 配置项
  * @return Promise
  */
+import {logSafeError} from './safeLog';
+
 export const concurrencyQueue = async <T>(
 	tasks: RequestFn<T>[],
 	{ concurrency, onProgress }: ConcurrencyQueueOptions
@@ -31,7 +33,7 @@ export const concurrencyQueue = async <T>(
 				results[taskIndex] = result;
 			} catch (error) {
 				// 处理错误（你可以根据需求调整错误处理方式）
-				console.error(`任务 ${taskIndex} 执行失败`, error);
+				logSafeError(`任务 ${taskIndex} 执行失败`, error);
 			}
 
 			completed++;

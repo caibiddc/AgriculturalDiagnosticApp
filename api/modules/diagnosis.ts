@@ -28,7 +28,7 @@ export const uploadDiseaseImage = async (image: ImagePickerResult) => {
     formData,
     {
       timeout: 60000,
-      headers: {'Content-Type': 'multipart/form-data'},
+      cancel: false, // Independent uploads must not cancel one another.
     },
   );
 };

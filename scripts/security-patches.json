@@ -1,0 +1,103 @@
+{
+  "description": "Reviewed backports; original package versions and audit alerts are retained. Upstream licenses unchanged.",
+  "advisories": [
+    "https://github.com/advisories/GHSA-vfj7-8cjw-p6xm",
+    "https://github.com/advisories/GHSA-86w9-cpqp-85rv",
+    "https://github.com/advisories/GHSA-hp3w-g68c-fv3c"
+  ],
+  "patches": [
+    {
+      "file": "node_modules/braces/lib/compile.js",
+      "originalSha256": "dc98f22eee3d511785d92a00758d5f0d48efed5f5813bdecc2de430c529b5c9f",
+      "patchedSha256": "a5c52d0a4c05521539555303b68fba94509bba8ceb4b38c50eb2bd5e82a7352b",
+      "edits": [
+        {
+          "before": "  const walk = (node, parent = {}) => {\n",
+          "after": "  const walk = (node, parent = {}, depth = 0) => {\n    if (depth > 128) { const error = new SyntaxError('Brace nesting exceeds security depth limit (128)'); error.code = 'SECURITY_BRACE_DEPTH'; throw error; }\n"
+        },
+        {
+          "before": "walk(child, node);",
+          "after": "walk(child, node, depth + 1);"
+        }
+      ]
+    },
+    {
+      "file": "node_modules/braces/lib/expand.js",
+      "originalSha256": "41ccc196ebfa7b7781a634e721eb744e4e7bcb54cba427a7e3d6806a1b9e58f7",
+      "patchedSha256": "63c83c1f261699bac95331e46514b6541370f1ff5a1f65863c36bfef3aa7dd89",
+      "edits": [
+        {
+          "before": "  const walk = (node, parent = {}) => {\n",
+          "after": "  const walk = (node, parent = {}, depth = 0) => {\n    if (depth > 128) { const error = new SyntaxError('Brace nesting exceeds security depth limit (128)'); error.code = 'SECURITY_BRACE_DEPTH'; throw error; }\n"
+        },
+        {
+          "before": "walk(child, node);",
+          "after": "walk(child, node, depth + 1);"
+        }
+      ]
+    },
+    {
+      "file": "node_modules/braces/lib/stringify.js",
+      "originalSha256": "379f22d77bfa1478341ccd49c5e4267464aabcbba03558bab332aac23fc6f23a",
+      "patchedSha256": "3d0fc3f40458e7ab84a44b7274a49d50e7e19739e0deb028121c9cd8802bbfab",
+      "edits": [
+        {
+          "before": "  const stringify = (node, parent = {}) => {\n",
+          "after": "  const stringify = (node, parent = {}, depth = 0) => {\n    if (depth > 128) { const error = new SyntaxError('Brace nesting exceeds security depth limit (128)'); error.code = 'SECURITY_BRACE_DEPTH'; throw error; }\n"
+        },
+        {
+          "before": "stringify(child);",
+          "after": "stringify(child, node, depth + 1);"
+        }
+      ]
+    },
+    {
+      "file": "node_modules/braces/lib/parse.js",
+      "originalSha256": "e572166565f15fa6ad9865ae49d678218e32aabfd1b3720f6d0d43d39800d310",
+      "patchedSha256": "a528e33fdf63fe1dfab280b2019430f638201a225362994f8f5aba4b904a3328",
+      "edits": [
+        {
+          "before": "      stack.push(block);\n      push({ type: 'open', value });",
+          "after": "      stack.push(block);\n      if (stack.length > 129) { const error = new SyntaxError('Brace nesting exceeds security depth limit (128)'); error.code = 'SECURITY_BRACE_DEPTH'; throw error; }\n      push({ type: 'open', value });"
+        },
+        {
+          "before": "      stack.push(block);\n      push({ type: 'text', value });",
+          "after": "      stack.push(block);\n      if (stack.length > 129) { const error = new SyntaxError('Brace nesting exceeds security depth limit (128)'); error.code = 'SECURITY_BRACE_DEPTH'; throw error; }\n      push({ type: 'text', value });"
+        }
+      ]
+    },
+    {
+      "file": "node_modules/sprintf-js/src/sprintf.js",
+      "originalSha256": "9904b0d448280bfdfcb0329bdac995883033597727404f9c058d051d9174b7c7",
+      "patchedSha256": "8eecb973ff67af32b246545cbf06dd7d0e7224306d90ba54714abb4e999eb67e",
+      "edits": [
+        {
+          "before": "                match = parse_tree[i] // convenience purposes only",
+          "after": "                match = parse_tree[i].slice() // keep the cached parse tree immutable\n                // Bound hostile widths and normalize native numeric precision limits.\n                if (Number(match[6]) > 10000) match[6] = '10000'\n                if (/[efg]/.test(match[8]) && match[7] !== undefined) {\n                    match[7] = String(Math.max(match[8] === 'g' ? 1 : 0, Math.min(100, Number(match[7]))))\n                }"
+        }
+      ]
+    },
+    {
+      "file": "node_modules/node-forge/lib/rsa.js",
+      "originalSha256": "fd4740238145ec26470eb3f06a627c72039538ce1307dbdce40521f94dfd0a50",
+      "patchedSha256": "425543a09d94457a66d098c490540b2759806dc61236ad3d38610c18d88f1b81",
+      "edits": [
+        {
+          "before": "            obj.value.length !== 2) {",
+          "after": "            obj.value.length !== 2 ||\n            obj.value[0].value.length !== (('parameters' in capture) ? 2 : 1) ||\n            (('parameters' in capture) && capture.parameters !== '')) {"
+        }
+      ]
+    },
+    {
+      "file": "node_modules/metro/src/Assets.js",
+      "originalSha256": "afb0698f853774aa7a6274eeb50c3283c56c6ada7aeb799e6cae19dd7d43ce2b",
+      "patchedSha256": "3ff6229f06161b0c63ac4ff77b40405fdccde71faa41a4d34524453b0fecc626",
+      "edits": [
+        {
+          "before": "const getImageSize = require(\"image-size\");",
+          "after": "const imageSizeModule = require(\"image-size\");\nconst getImageSize = input => {\n  const readSize = typeof imageSizeModule === \"function\" ? imageSizeModule : imageSizeModule.imageSize;\n  return readSize(typeof input === \"string\" ? fs.readFileSync(input) : input);\n};"
+        }
+      ]
+    }
+  ]
+}

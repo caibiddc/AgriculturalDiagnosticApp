@@ -164,3 +164,20 @@ src/
 ## 联系方式
 
 [添加联系方式]
+
+
+## 2026-10-14 dependency security backports
+
+Use Node 22.23.3 and `npm ci` with the committed lockfile. Peer-dependency bypass is disabled in `.npmrc`; RNEUI base/themed use the matching official 5.0.0 release and their published testing peers are explicit. Normal clean installation and the real ListItem/SearchBar APIs are regression-tested. Legacy vector-icon fallback remains available; its deprecation warning is not suppressed.
+
+`image-size` is pinned to the official fixed 2.0.4 release, and `fast-xml-parser` to 5.11.2. Metro's actual asset reader is adapted to the 2.x buffer API while retaining file-path reads. `npm run postinstall` automatically applies seven exact-source security/compatibility edits from `scripts/security-patches.json`; SHA256 preflight rejects changed sources before writing. `npm run security:verify` checks that every required patch is present, and repeated application is idempotent.
+
+The reviewed backports cover braces deep recursion, node-forge's nested DigestAlgorithm element count/NULL content, and sprintf-js numeric precision/field-width bounds. Brace nesting beyond the supported bound raises a controlled SyntaxError; sprintf normalizes unsupported numeric precision and limits individual field width to 10000. Ordinary glob expansion, legitimate signatures and normal formatting remain tested. Upstream package names, versions and licenses are retained, so npm audit will still flag versions with no official fixed release; do not suppress or reinterpret those alerts as zero vulnerabilities.
+
+Run `npm test -- --runInBand` (22 tests) and `npm run test:security` (13 tests, including isolated demonstrations of the original flaws, malformed image/XML inputs, real Metro asset reads and manifest parsing). Clean install reproduces the source patches automatically. Android emulator and intranet ARM64 builds must also pass; physical-device and complete real weak-network coverage remain separate verification requirements.
+
+References: https://github.com/advisories/GHSA-vfj7-8cjw-p6xm ; https://github.com/advisories/GHSA-86w9-cpqp-85rv ; https://github.com/advisories/GHSA-hp3w-g68c-fv3c ; https://github.com/advisories/GHSA-5p2g-fcmc-qvqq ; https://github.com/advisories/GHSA-gh4j-gqv2-49f6 .
+
+The emulator UI check also exposed a pre-existing encyclopedia search focus loss: a nested Header component remounted on each character. Its content now renders within the stable parent tree. The page regression checks native TextInput identity through multiple characters, complete query submission and clearing the applied filter. Search/clear symbols use the existing SVG icons, and empty search results are explicit.
+
+Final version-based audit on 2026-10-14: all dependencies 68 alerts (62 high/6 moderate); omit=dev 51 (45 high/6 moderate). Only braces, node-forge and sprintf-js are root advisories; the explicit testing peers of RNEUI5 increase the production graph paths. Both raw audit scopes are retained, and reviewed source mitigations are not an official zero-alert audit.

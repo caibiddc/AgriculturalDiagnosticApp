@@ -44,7 +44,7 @@ export type DiagnosisHistory = {
   fileId: number;
   createdAt: string;
   updatedAt: string;
-  diagnosisResult: DiagnoseResult;
+  diagnosisResult: DiagnoseResult | null;
   status: 'pending' | 'success' | 'failed' | 'processing';
   createdBy: number;
   updatedBy: number;
@@ -112,10 +112,13 @@ export type ReqUpdateDiagnosisFeedback = {
 
 // 响应类型
 export type DiagnoseResult = {
-  matchResults: MatchResult[];
+  matchResults?: MatchResult[];
+  scope?: string;
+  image_size?: {width: number; height: number};
   predictions?: Prediction[];
   status: 'success' | 'failed';
-  task_id: string;
+  task_id?: string;
+  failureReason?: string;
 };
 export type ResUploadDiagnosisImage = DiagnosisHistory;
 export type ResDiagnosisHistoryList = PageData<DiagnosisHistory>;

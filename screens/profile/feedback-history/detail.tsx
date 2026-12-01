@@ -1,3 +1,4 @@
+import {logSafeError} from '@/utils/safeLog';
 import {DiagnosisFeedback} from '@/api/interface/diagnosis';
 import {getDiagnosisFeedbackDetail} from '@/api/modules/diagnosis';
 import MainLayout from '@/components/layout/MainLayout';
@@ -55,7 +56,7 @@ const FeedbackDetailScreen: React.FC<FeedbackDetailProps> = ({
       );
       setFeedback(response.data);
     } catch (error) {
-      console.error('获取反馈详情失败:', error);
+      logSafeError('获取反馈详情失败:', error);
       toast.show({
         placement: 'top right',
         render: ({id}) => (

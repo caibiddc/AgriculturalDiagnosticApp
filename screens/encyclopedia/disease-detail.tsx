@@ -1,3 +1,4 @@
+import {logSafeError} from '@/utils/safeLog';
 import {Disease} from '@/api/interface/knowledge';
 import {getDiseaseDetail} from '@/api/modules/Knowledge/disease';
 import MainLayout from '@/components/layout/MainLayout';
@@ -19,7 +20,7 @@ import {
   Thermometer,
   Wind,
 } from 'lucide-react-native';
-import React, {useEffect, useState} from 'react';
+import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {ScrollView} from 'react-native';
 
 const DiseaseDetailScreen: React.FC<DiseaseDetailScreenProps> = ({
@@ -31,30 +32,63 @@ const DiseaseDetailScreen: React.FC<DiseaseDetailScreenProps> = ({
   const [isLoading, setIsLoading] = useState(true);
   const [imageError, setImageError] = useState(false);
 
-  useEffect(() => {
-    const fetchDiseaseDetail = async () => {
-      try {
-        setIsLoading(true);
-        const response = await getDiseaseDetail(diseaseId);
-        if (response.data) {
-          setDisease(response.data);
-        }
-      } catch (error) {
-        console.error('获取病害详情失败:', error);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
-    fetchDiseaseDetail();
+  const [loadError, setLoadError] = useState('');
+  const requestState = useRef({generation: 0, controller: null as AbortController | null});
+  const fetchDiseaseDetail = useCallback(async () => {
+    const state = requestState.current;
+    state.controller?.abort();
+    const generation = ++state.generation;
+    const controller = new AbortController();
+    state.controller = controller;
+    const current = () => generation === state.generation && !controller.signal.aborted;
+    setIsLoading(true);
+    setLoadError('');
+    setDisease(null);
+    setImageError(false);
+    try {
+      const response = await getDiseaseDetail(diseaseId, {signal: controller.signal});
+      if (!current()) return;
+      if (!response.data) throw new Error('Missing disease response');
+      setDisease(response.data);
+    } catch (error) {
+      if (!current()) return;
+      logSafeError('获取病害详情失败:', error);
+      setLoadError('获取病害详情失败，请重试。');
+    } finally {
+      if (current()) setIsLoading(false);
+    }
   }, [diseaseId]);
+  useEffect(() => {
+    void fetchDiseaseDetail();
+    return () => {
+      requestState.current.generation++;
+      requestState.current.controller?.abort();
+    };
+  }, [fetchDiseaseDetail]);
 
-  if (isLoading || !disease) {
+  if (isLoading) {
     return (
       <MainLayout>
         <Box className="flex-1 items-center justify-center">
           <Text>加载中...</Text>
         </Box>
+      </MainLayout>
+    );
+  }
+  if (loadError || !disease) {
+    return (
+      <MainLayout>
+        <VStack space="md" className="flex-1 items-center justify-center p-4">
+          <Text>{loadError || '未找到病害资料。'}</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="重新加载病害详情"
+            onPress={() => {void fetchDiseaseDetail();}}>
+            <Text>重新加载</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="返回病害百科"
+            onPress={() => navigation.goBack()}>
+            <Text>返回病害百科</Text>
+          </Pressable>
+        </VStack>
       </MainLayout>
     );
   }

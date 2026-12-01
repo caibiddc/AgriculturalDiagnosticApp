@@ -1,5 +1,5 @@
 import RequestHttp from '@/api';
-import {PageData} from '@/api/interface';
+import {GetConfig, PageData} from '@/api/interface';
 import {
   Disease,
   ReqCreateDisease,
@@ -13,8 +13,8 @@ export const getKnowledge = () => {
 };
 
 // * 获取病害知识列表
-export const getKnowledgeList = (params: ReqDiseaseList) => {
-  return RequestHttp.instance.get<PageData<Disease>>('/knowledge/list', params);
+export const getKnowledgeList = (params: ReqDiseaseList, config: GetConfig = {}) => {
+  return RequestHttp.instance.get<PageData<Disease>>('/knowledge/list', params, config);
 };
 
 // * 创建病害知识

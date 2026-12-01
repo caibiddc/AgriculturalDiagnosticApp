@@ -1,4 +1,5 @@
 import RequestHttp from '@/api';
+import {DEFAULT_API_CONFIG} from '@/api/endpoint';
 import {RequestProvider, useRequest} from '@/components/request';
 import {GluestackUIProvider} from '@/components/ui/gluestack-ui-provider';
 import {useAppDispatch, useAppSelector} from '@/hooks';
@@ -27,10 +28,7 @@ const loadInitialData = async () => {
   const authButtons = await localGet('auth_buttons');
   const savedApiConfig = await localGet('api_config');
 
-  const defaultApiConfig = {
-    baseURL: 'www.mmdxiaoxin.top/api',
-    protocol: 'https',
-  };
+  const defaultApiConfig = DEFAULT_API_CONFIG;
 
   if (token) {
     return {

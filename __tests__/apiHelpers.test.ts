@@ -1,5 +1,6 @@
 import {AxiosCanceler} from '../api/helper/axiosCancel';
-import {resolveApiBaseURL} from '../api/endpoint';
+import {DEFAULT_API_CONFIG, resolveApiBaseURL} from '../api/endpoint';
+import globalReducer from '../store/modules/globalSlice';
 import type {CustomInternalAxiosRequestConfig} from '../api/interface';
 
 describe('mobile API configuration', () => {
@@ -10,7 +11,17 @@ describe('mobile API configuration', () => {
       .toBe('http://192.168.0.5:3000/api');
   });
   it('falls back when configuration has not been loaded', () => {
-    expect(resolveApiBaseURL()).toBe('https://www.mmdxiaoxin.top/api');
+    expect(resolveApiBaseURL()).toBe('https://plantdiag.nwafu.edu.cn/api');
+    expect(resolveApiBaseURL({protocol: 'http', baseURL: ' '})).toBe('https://plantdiag.nwafu.edu.cn/api');
+  });
+  it('starts Redux with the same verified HTTPS endpoint while retaining custom settings', () => {
+    const initial = globalReducer(undefined, {type: 'init'});
+    expect(initial.apiConfig).toEqual(DEFAULT_API_CONFIG);
+    expect(resolveApiBaseURL(initial.apiConfig)).toBe('https://plantdiag.nwafu.edu.cn/api');
+    const custom = {protocol: 'http' as const, baseURL: '10.0.2.2:8180/api'};
+    const updated = globalReducer(initial, {type: 'global/setApiConfig', payload: custom});
+    expect(updated.apiConfig).toEqual(custom);
+    expect(resolveApiBaseURL(updated.apiConfig)).toBe('http://10.0.2.2:8180/api');
   });
 });
 
@@ -29,6 +40,17 @@ describe('duplicate request cancellation', () => {
     expect(signal.aborted).toBe(false);
     canceler.removeAllPending();
     expect(signal.aborted).toBe(false);
+  });
+
+  it('preserves a caller AbortSignal so navigation can cancel the request', () => {
+    const canceler = new AxiosCanceler();
+    const caller = new AbortController();
+    const config = {...makeConfig(), signal: caller.signal};
+    canceler.addPending(config);
+    expect(config.signal).toBe(caller.signal);
+    caller.abort();
+    expect(config.signal.aborted).toBe(true);
+    canceler.removePending(config);
   });
 
   it('cancels only the superseded request, not its replacement', () => {

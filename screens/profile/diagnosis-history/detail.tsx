@@ -1,3 +1,5 @@
+import {logSafeError} from '@/utils/safeLog';
+import {getDiagnosisFailureMessage} from '@/utils/diagnosisFailure';
 import {DiagnosisHistory} from '@/api/interface/diagnosis';
 import {
   getDiagnosisHistory,
@@ -69,11 +71,12 @@ const DiagnosisDetailScreen: React.FC<DiagnosisDetailProps> = ({
   const [isLoading, setIsLoading] = useState(false);
   const [hasMore, setHasMore] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [selectedValue, setSelectedValue] = useState<{
-    serviceId: number;
-    configId: number;
-  } | null>(null);
+  const [selectedLabel, setSelectedLabel] = useState<string>();
   const [options, setOptions] = useState<DiagnosisOption[]>([]);
+  const selectedOption =
+    options.find(option => option.label === selectedLabel) ??
+    options.find(option => option.label === '自动诊断');
+  const selectedValue = selectedOption?.value;
 
   const fetchDiagnosis = async () => {
     try {
@@ -88,7 +91,7 @@ const DiagnosisDetailScreen: React.FC<DiagnosisDetailProps> = ({
         );
       }
     } catch (error) {
-      console.error('获取诊断详情失败:', error);
+      logSafeError('获取诊断详情失败:', error);
     }
   };
 
@@ -104,7 +107,7 @@ const DiagnosisDetailScreen: React.FC<DiagnosisDetailProps> = ({
         setOptions(supportOptions);
       }
     } catch (error) {
-      console.error('获取诊断支持信息失败:', error);
+      logSafeError('获取诊断支持信息失败:', error);
       toast.show({
         placement: 'top right',
         render: ({id}) => (
@@ -136,7 +139,7 @@ const DiagnosisDetailScreen: React.FC<DiagnosisDetailProps> = ({
         });
       }
     } catch (error) {
-      console.error('获取诊断状态失败:', error);
+      logSafeError('获取诊断状态失败:', error);
       toast.show({
         placement: 'top right',
         render: ({id}) => (
@@ -164,7 +167,7 @@ const DiagnosisDetailScreen: React.FC<DiagnosisDetailProps> = ({
         duration: 3000,
         render: ({id}) => (
           <Toast nativeID={`toast-${id}`} action="error" variant="solid">
-            <ToastTitle>请先选择植物类型</ToastTitle>
+            <ToastTitle>请先选择诊断模型</ToastTitle>
           </Toast>
         ),
       });
@@ -189,7 +192,7 @@ const DiagnosisDetailScreen: React.FC<DiagnosisDetailProps> = ({
       });
       await fetchDiagnosis();
     } catch (error) {
-      console.log('Rediagnosis error: ', error);
+      logSafeError('Rediagnosis error: ', error);
       toast.show({
         placement: 'top right',
         duration: 3000,
@@ -206,10 +209,14 @@ const DiagnosisDetailScreen: React.FC<DiagnosisDetailProps> = ({
     return null;
   }
 
-  const prediction = diagnosis.diagnosisResult?.predictions?.[0];
+  const result =
+    diagnosis.status === 'success' ? diagnosis.diagnosisResult : null;
+  const prediction = result?.predictions?.[0];
   const confidence = prediction?.confidence || 0;
-  const predictions = diagnosis.diagnosisResult?.predictions || [];
+  const predictions = result?.predictions || [];
   const displayedPredictions = predictions.slice(0, currentPage * PAGE_SIZE);
+  const matchResults = result?.matchResults || [];
+  const failureMessage = getDiagnosisFailureMessage(diagnosis);
 
   const renderPredictionItem = ({
     item: p,
@@ -329,7 +336,7 @@ const DiagnosisDetailScreen: React.FC<DiagnosisDetailProps> = ({
         <VStack className="mx-6 mt-6" space="md">
           <Box className="bg-background-50 rounded-xl p-4 border border-outline-100">
             <VStack space="md">
-              <FilePreviewCard fileId={diagnosis.fileId} />
+              <FilePreviewCard fileId={diagnosis.fileId} result={result} />
 
               <HStack className="items-center justify-between">
                 <Text
@@ -351,29 +358,38 @@ const DiagnosisDetailScreen: React.FC<DiagnosisDetailProps> = ({
                 </Text>
               </HStack>
 
-              <HStack space="sm" className="items-center">
-                <Icon as={Crop} size="md" className="text-primary-500" />
-                <Text className="text-typography-900 font-medium text-lg">
-                  {DIAGNOSIS_CLASS_NAME_ZH_CN[
-                    prediction?.class_name as keyof typeof DIAGNOSIS_CLASS_NAME_ZH_CN
-                  ] || '未知病害'}
-                </Text>
-              </HStack>
-
-              <Box className="bg-background-0 rounded-lg p-3">
-                <Text className="text-typography-700 font-medium">置信度</Text>
-                <Box className="h-2 bg-background-100 rounded-full mt-2">
-                  <Box
-                    className={`h-full rounded-full ${
-                      confidence > 80 ? 'bg-success-500' : 'bg-warning-500'
-                    }`}
-                    style={{width: `${confidence * 100}%`}}
-                  />
-                </Box>
-                <Text className="text-typography-500 text-sm mt-1">
-                  {(confidence * 100).toFixed(2)}%
-                </Text>
-              </Box>
+              {failureMessage && (
+                <Text className="text-error-600 text-base">{failureMessage}</Text>
+              )}
+              {result?.scope && (
+                <Text className="text-typography-600 text-sm">{result.scope}</Text>
+              )}
+              {prediction && (
+                <>
+                  <HStack space="sm" className="items-center">
+                    <Icon as={Crop} size="md" className="text-primary-500" />
+                    <Text className="text-typography-900 font-medium text-lg">
+                      {DIAGNOSIS_CLASS_NAME_ZH_CN[
+                        prediction.class_name as keyof typeof DIAGNOSIS_CLASS_NAME_ZH_CN
+                      ] || prediction.class_name}
+                    </Text>
+                  </HStack>
+                  <Box className="bg-background-0 rounded-lg p-3">
+                    <Text className="text-typography-700 font-medium">置信度</Text>
+                    <Box className="h-2 bg-background-100 rounded-full mt-2">
+                      <Box
+                        className={`h-full rounded-full ${
+                          confidence > 0.8 ? 'bg-success-500' : 'bg-warning-500'
+                        }`}
+                        style={{width: `${confidence * 100}%`}}
+                      />
+                    </Box>
+                    <Text className="text-typography-500 text-sm mt-1">
+                      {(confidence * 100).toFixed(2)}%
+                    </Text>
+                  </Box>
+                </>
+              )}
 
               <VStack space="sm">
                 <Text className="text-typography-700 font-medium">
@@ -391,13 +407,13 @@ const DiagnosisDetailScreen: React.FC<DiagnosisDetailProps> = ({
                 </HStack>
               </VStack>
 
-              {diagnosis.diagnosisResult?.matchResults?.length > 0 && (
+              {matchResults.length > 0 && (
                 <VStack space="sm">
                   <Text className="text-typography-900 font-medium text-lg">
                     知识库匹配结果
                   </Text>
                   <FlatList
-                    data={diagnosis.diagnosisResult.matchResults}
+                    data={matchResults}
                     renderItem={renderMatchResultItem}
                     keyExtractor={(_, index) => index.toString()}
                     scrollEnabled={false}
@@ -406,18 +422,20 @@ const DiagnosisDetailScreen: React.FC<DiagnosisDetailProps> = ({
                 </VStack>
               )}
 
-              <VStack space="sm">
-                <Text className="text-typography-900 font-medium text-lg">
-                  模型预测结果
-                </Text>
-                <FlatList
-                  data={displayedPredictions}
-                  renderItem={renderPredictionItem}
-                  keyExtractor={(_, index) => index.toString()}
-                  scrollEnabled={false}
-                  showsVerticalScrollIndicator={false}
-                />
-              </VStack>
+              {displayedPredictions.length > 0 && (
+                <VStack space="sm">
+                  <Text className="text-typography-900 font-medium text-lg">
+                    模型预测结果
+                  </Text>
+                  <FlatList
+                    data={displayedPredictions}
+                    renderItem={renderPredictionItem}
+                    keyExtractor={(_, index) => index.toString()}
+                    scrollEnabled={false}
+                    showsVerticalScrollIndicator={false}
+                  />
+                </VStack>
+              )}
 
               {/* 重新诊断区域 */}
               <VStack space="md" className="mt-4">
@@ -428,20 +446,12 @@ const DiagnosisDetailScreen: React.FC<DiagnosisDetailProps> = ({
                 {/* 植物选择 */}
                 <VStack space="sm">
                   <Text className="text-typography-700 font-medium">
-                    选择植物类型
+                    诊断方式
                   </Text>
                   <Select
                     className="pb-8"
-                    onValueChange={value => {
-                      const option = options.find(
-                        opt =>
-                          opt.value.serviceId === JSON.parse(value).serviceId &&
-                          opt.value.configId === JSON.parse(value).configId,
-                      );
-                      if (option) {
-                        setSelectedValue(option.value);
-                      }
-                    }}>
+                    selectedValue={selectedOption?.label ?? ''}
+                    onValueChange={setSelectedLabel}>
                     <SelectTrigger
                       variant="outline"
                       size="md"
@@ -450,7 +460,8 @@ const DiagnosisDetailScreen: React.FC<DiagnosisDetailProps> = ({
                         'border-primary-200 focus:border-primary-500',
                       )}>
                       <SelectInput
-                        placeholder={isLoading ? '加载中...' : '请选择植物'}
+                        value={selectedOption?.label ?? ''}
+                        placeholder={isLoading ? '加载中...' : '请选择诊断方式'}
                       />
                       <SelectIcon className="mr-4" as={ChevronDownIcon} />
                     </SelectTrigger>
@@ -460,11 +471,11 @@ const DiagnosisDetailScreen: React.FC<DiagnosisDetailProps> = ({
                         <SelectDragIndicatorWrapper>
                           <SelectDragIndicator />
                         </SelectDragIndicatorWrapper>
-                        {options.map((option, index) => (
+                        {options.map(option => (
                           <SelectItem
-                            key={index}
+                            key={option.label}
                             label={option.label}
-                            value={JSON.stringify(option.value)}
+                            value={option.label}
                             disabled={option.disabled}>
                             {option.label}
                           </SelectItem>

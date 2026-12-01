@@ -1,3 +1,4 @@
+import {logSafeError} from '@/utils/safeLog';
 import {DiagnosisHistory, DiagnosisSupport} from '@/api/interface/diagnosis';
 import {
   getDiagnosisHistoryList,
@@ -48,11 +49,12 @@ const MainContent: React.FC<HomeScreenProps> = ({navigation}) => {
   const [refreshing, setRefreshing] = useState(false);
   const [isUploading, setIsUploading] = useState<boolean>(false);
   const {image, takePhoto, choosePhoto, clearImage} = useImagePicker();
-  const [selectedValue, setSelectedValue] = useState<{
-    serviceId: number;
-    configId: number;
-  } | null>(null);
+  const [selectedLabel, setSelectedLabel] = useState<string>();
   const [options, setOptions] = useState<DiagnosisOption[]>([]);
+  const selectedOption =
+    options.find(option => option.label === selectedLabel) ??
+    options.find(option => option.label === '自动诊断');
+  const selectedValue = selectedOption?.value;
   const [diagnosisList, setDiagnosisList] = useState<DiagnosisHistory[]>([]);
 
   // 获取诊断支持信息
@@ -68,7 +70,7 @@ const MainContent: React.FC<HomeScreenProps> = ({navigation}) => {
         setOptions(supportOptions);
       }
     } catch (error) {
-      console.error('获取诊断支持信息失败:', error);
+      logSafeError('获取诊断支持信息失败:', error);
       toast.show({
         placement: 'top right',
         render: ({id}) => (
@@ -87,7 +89,7 @@ const MainContent: React.FC<HomeScreenProps> = ({navigation}) => {
       const response = await getDiagnosisHistoryList({page: 1, pageSize: 3});
       setDiagnosisList(response.data?.list || []);
     } catch (error) {
-      console.log('Fetch diagnosis history error: ', error);
+      logSafeError('Fetch diagnosis history error: ', error);
     }
   };
 
@@ -101,7 +103,6 @@ const MainContent: React.FC<HomeScreenProps> = ({navigation}) => {
     setRefreshing(true);
     try {
       await fetchDiagnosisHistory();
-      console.log('diagnosisList: ', diagnosisList);
       toast.show({
         placement: 'top right',
         render: ({id}) => (
@@ -157,7 +158,7 @@ const MainContent: React.FC<HomeScreenProps> = ({navigation}) => {
         duration: 3000,
         render: ({id}) => (
           <Toast nativeID={`toast-${id}`} action="error" variant="solid">
-            <ToastTitle>请先选择植物类型</ToastTitle>
+            <ToastTitle>请先选择诊断模型</ToastTitle>
           </Toast>
         ),
       });
@@ -166,7 +167,6 @@ const MainContent: React.FC<HomeScreenProps> = ({navigation}) => {
     }
 
     try {
-      console.log('Uploading image: ', image);
       const response = await uploadDiseaseImage(image);
       if (!response.data) throw new Error('上传失败');
 
@@ -181,13 +181,13 @@ const MainContent: React.FC<HomeScreenProps> = ({navigation}) => {
         duration: 3000,
         render: ({id}) => (
           <Toast nativeID={`toast-${id}`} action="success" variant="solid">
-            <ToastTitle>上传成功, 请稍后刷新查看诊断结果</ToastTitle>
+            <ToastTitle>诊断已提交，请下拉刷新查看结果</ToastTitle>
           </Toast>
         ),
       });
       await fetchDiagnosisHistory();
     } catch (error) {
-      console.log('Upload error: ', error);
+      logSafeError('Upload error: ', error);
       toast.show({
         placement: 'top right',
         duration: 3000,
@@ -227,20 +227,12 @@ const MainContent: React.FC<HomeScreenProps> = ({navigation}) => {
           {/* 植物选择 */}
           <VStack space="md">
             <Text className="text-typography-700 font-medium">
-              选择植物类型
+              诊断方式
             </Text>
             <Select
               className="pb-8"
-              onValueChange={value => {
-                const option = options.find(
-                  opt =>
-                    opt.value.serviceId === JSON.parse(value).serviceId &&
-                    opt.value.configId === JSON.parse(value).configId,
-                );
-                if (option) {
-                  setSelectedValue(option.value);
-                }
-              }}>
+              selectedValue={selectedOption?.label ?? ''}
+              onValueChange={setSelectedLabel}>
               <SelectTrigger
                 variant="outline"
                 size="md"
@@ -249,7 +241,8 @@ const MainContent: React.FC<HomeScreenProps> = ({navigation}) => {
                   'border-primary-200 focus:border-primary-500',
                 )}>
                 <SelectInput
-                  placeholder={isLoading ? '加载中...' : '请选择植物'}
+                  value={selectedOption?.label ?? ''}
+                  placeholder={isLoading ? '加载中...' : '请选择诊断方式'}
                 />
                 <SelectIcon className="mr-4" as={ChevronDownIcon} />
               </SelectTrigger>
@@ -259,11 +252,11 @@ const MainContent: React.FC<HomeScreenProps> = ({navigation}) => {
                   <SelectDragIndicatorWrapper>
                     <SelectDragIndicator />
                   </SelectDragIndicatorWrapper>
-                  {options.map((option, index) => (
+                  {options.map(option => (
                     <SelectItem
-                      key={index}
+                      key={option.label}
                       label={option.label}
-                      value={JSON.stringify(option.value)}
+                      value={option.label}
                       disabled={option.disabled}>
                       {option.label}
                     </SelectItem>

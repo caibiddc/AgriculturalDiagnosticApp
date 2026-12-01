@@ -1,3 +1,4 @@
+import {newPasswordSchema} from '../../../utils/passwordPolicy';
 import {useState} from 'react';
 import {Toast, ToastTitle, useToast} from '@/components/ui/toast';
 import {VStack} from '@/components/ui/vstack';
@@ -24,26 +25,8 @@ import {AuthLayout} from '@/components/layout/AuthLayout';
 import {CreatePasswordProps} from '@/routes/types';
 
 const createPasswordSchema = z.object({
-  password: z
-    .string()
-    .min(6, '密码长度必须至少为6个字符')
-    .regex(new RegExp('.*[A-Z].*'), '必须包含一个大写字母')
-    .regex(new RegExp('.*[a-z].*'), '必须包含一个小写字母')
-    .regex(new RegExp('.*\\d.*'), '必须包含一个数字')
-    .regex(
-      new RegExp('.*[`~<>?,./!@#$%^&*()\\-_+="\'|{}\\[\\];:\\\\].*'),
-      '必须包含一个特殊字符',
-    ),
-  confirmpassword: z
-    .string()
-    .min(6, '密码长度必须至少为6个字符')
-    .regex(new RegExp('.*[A-Z].*'), '必须包含一个大写字母')
-    .regex(new RegExp('.*[a-z].*'), '必须包含一个小写字母')
-    .regex(new RegExp('.*\\d.*'), '必须包含一个数字')
-    .regex(
-      new RegExp('.*[`~<>?,./!@#$%^&*()\\-_+="\'|{}\\[\\];:\\\\].*'),
-      '必须包含一个特殊字符',
-    ),
+  password: newPasswordSchema,
+  confirmpassword: newPasswordSchema,
 });
 
 type CreatePasswordSchemaType = z.infer<typeof createPasswordSchema>;

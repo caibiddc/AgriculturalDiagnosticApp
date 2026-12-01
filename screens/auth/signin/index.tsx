@@ -1,3 +1,6 @@
+import MfaLogin from './MfaLogin';
+import {ResLogin} from '@/api/interface/auth';
+import {loadRememberedAccount,rememberAccount} from '../../../utils/rememberAccount';
 import {Button, ButtonText} from '@/components/ui/button';
 import {
   Checkbox,
@@ -72,18 +75,12 @@ const LoginWithLeftBackground: React.FC<SignInProps> = ({navigation}) => {
     passwordValid: true,
   });
   const dispatch = useAppDispatch();
+  const [challenge, setChallenge] = useState<ResLogin>();
 
   useEffect(() => {
     (async () => {
-      const [login, password] = await Promise.all([
-        localGet('login'),
-        localGet('password'),
-      ]);
-      if (login && password) {
-        setValue('login', login);
-        setValue('password', password);
-        setValue('rememberme', true);
-      }
+      const login = await loadRememberedAccount();
+      if (login) setValue('login', login);
     })();
   }, []);
 
@@ -97,22 +94,19 @@ const LoginWithLeftBackground: React.FC<SignInProps> = ({navigation}) => {
 
       if (response.code !== 200 || !response.data)
         throw new Error(response.message);
-      const token = response.data?.access_token;
-      toast.show({
-        placement: 'top right',
-        render: ({id}) => (
-          <Toast nativeID={id} variant="solid" action="success">
-            <ToastTitle>登录成功！</ToastTitle>
-          </Toast>
-        ),
-      });
-      if (data.rememberme) {
-        localSet('login', data.login);
-        localSet('password', data.password);
+      if (response.data.mfa_required === false && response.data.access_token) {
+        await rememberAccount(data.login, !!data.rememberme);
+        setValue('password', '');
+        dispatch(setToken(response.data.access_token));
+        dispatch(setAuthenticated(true));
+        reset();
+        return;
       }
-      dispatch(setAuthenticated(true));
-      dispatch(setToken(token));
-      reset();
+      if (!response.data.mfa_required || !response.data.challenge_token) throw new Error('服务器未返回二次认证挑战');
+      await rememberAccount(data.login, !!data.rememberme);
+      setValue('password','');
+      setChallenge(response.data);
+      return;
     } catch (error: any) {
       if (error instanceof AxiosError) {
         if (error.response?.status === 403) {
@@ -136,6 +130,8 @@ const LoginWithLeftBackground: React.FC<SignInProps> = ({navigation}) => {
     Keyboard.dismiss();
     handleSubmit(onSubmit)();
   };
+
+  if (challenge) return <MfaLogin challenge={challenge} onBack={() => setChallenge(undefined)} onAuthenticated={token => {dispatch(setToken(token)); dispatch(setAuthenticated(true)); reset();}} />;
 
   return (
     <VStack className="max-w-[440px] w-full" space="md">

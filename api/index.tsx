@@ -152,12 +152,12 @@ class RequestHttp {
           error.config?.toast &&
             // @ts-ignore
             checkStatus(response.status, this.toast, response?.data?.message);
-          console.log(response.data);
+          // Do not log response bodies: authentication responses may contain secrets.
         }
 
         // 检查网络连接
-        const state = await NetInfo.fetch();
-        if (!state.isConnected) {
+        const state = await NetInfo.fetch().catch(() => ({isConnected: null}));
+        if (state.isConnected === false) {
           this.toast.show({
             placement: 'top',
             duration: 3000,

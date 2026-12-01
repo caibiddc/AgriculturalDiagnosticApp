@@ -1,0 +1,11 @@
+allprojects {
+    repositories {
+        maven {
+            url uri('/srv/agri/offline-maven')
+            content {
+                includeGroup 'com.github.banketree'
+                includeGroup 'com.facebook.react'
+            }
+        }
+    }
+}

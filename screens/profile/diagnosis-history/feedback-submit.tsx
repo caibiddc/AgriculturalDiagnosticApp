@@ -1,3 +1,4 @@
+import {logSafeError} from '@/utils/safeLog';
 import {createDiagnosisFeedback} from '@/api/modules/diagnosis';
 import MainLayout from '@/components/layout/MainLayout';
 import {Button, ButtonText} from '@/components/ui/button';
@@ -57,7 +58,7 @@ const FeedbackSubmitScreen: React.FC<FeedbackSubmitScreenProps> = ({
 
       navigation.goBack();
     } catch (error) {
-      console.error('提交反馈失败:', error);
+      logSafeError('提交反馈失败:', error);
       toast.show({
         placement: 'top',
         render: ({id}) => (

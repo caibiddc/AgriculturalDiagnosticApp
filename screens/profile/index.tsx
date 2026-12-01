@@ -1,3 +1,4 @@
+import {logSafeError} from '@/utils/safeLog';
 import {DiagnosisStatistics, ResUserProfile} from '@/api/interface';
 import {getDiagnosisStatistics} from '@/api/modules';
 import {getAvatar, getUserProfile} from '@/api/modules/user';
@@ -73,7 +74,7 @@ const MainContent: React.FC<ProfileScreenProps> = ({navigation}) => {
         });
       };
     } catch (error) {
-      console.log(error);
+      logSafeError('Request failed in screens/profile/index.tsx', error);
       toast.show({
         placement: 'top right',
         render: ({id}) => (
@@ -93,7 +94,7 @@ const MainContent: React.FC<ProfileScreenProps> = ({navigation}) => {
       }
       setUserData(res.data);
     } catch (error) {
-      console.log(error);
+      logSafeError('Request failed in screens/profile/index.tsx', error);
       toast.show({
         placement: 'top right',
         render: ({id}) => (

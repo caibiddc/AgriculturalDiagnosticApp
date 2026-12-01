@@ -14,6 +14,8 @@ export const getPendingUrl = (config: CustomInternalAxiosRequestConfig) =>
 
 export class AxiosCanceler {
   addPending(config: CustomInternalAxiosRequestConfig) {
+    // Preserve caller-owned cancellation signals. Do not replace an external AbortSignal.
+    if (config.signal) return;
     const url = getPendingUrl(config);
     pendingMap.get(url)?.abort();
     const controller = new AbortController();

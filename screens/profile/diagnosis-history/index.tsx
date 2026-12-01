@@ -1,3 +1,4 @@
+import {logSafeError} from '@/utils/safeLog';
 import {DiagnosisHistory} from '@/api/interface/diagnosis';
 import {
   deleteDiagnosisHistories,
@@ -23,6 +24,8 @@ import {Text} from '@/components/ui/text';
 import {Toast, ToastTitle, useToast} from '@/components/ui/toast';
 import {VStack} from '@/components/ui/vstack';
 import {DIAGNOSIS_CLASS_NAME_ZH_CN} from '@/constants/diagnosis';
+import {DIAGNOSIS_STATUS, DIAGNOSIS_STATUS_TEXT} from '@/constants/status';
+import {getDiagnosisFailureMessage} from '@/utils/diagnosisFailure';
 import {DiagnosisHistoryProps} from '@/routes/types';
 import {isWeb} from '@gluestack-ui/nativewind-utils/IsWeb';
 import {ListItem} from '@rneui/themed';
@@ -57,7 +60,7 @@ const DiagnosisHistoryScreen: React.FC<DiagnosisHistoryProps> = ({
       const response = await getDiagnosisHistoryList({page: 1, pageSize: 10});
       setDiagnosisList(response.data?.list || []);
     } catch (error) {
-      console.error('获取诊断历史失败:', error);
+      logSafeError('获取诊断历史失败:', error);
       toast.show({
         placement: 'top right',
         render: ({id}) => (
@@ -118,7 +121,7 @@ const DiagnosisHistoryScreen: React.FC<DiagnosisHistoryProps> = ({
         ),
       });
     } catch (error) {
-      console.error('删除失败:', error);
+      logSafeError('删除失败:', error);
       toast.show({
         placement: 'top',
         render: ({id}) => (
@@ -152,7 +155,7 @@ const DiagnosisHistoryScreen: React.FC<DiagnosisHistoryProps> = ({
         ),
       });
     } catch (error) {
-      console.error('批量删除失败:', error);
+      logSafeError('批量删除失败:', error);
       toast.show({
         placement: 'top',
         render: ({id}) => (
@@ -201,12 +204,19 @@ const DiagnosisHistoryScreen: React.FC<DiagnosisHistoryProps> = ({
           )}
           <Icon as={Crop} size="md" className="text-primary-500" />
           <Text className="text-typography-900 font-medium">
-            {DIAGNOSIS_CLASS_NAME_ZH_CN[
-              diagnosis.diagnosisResult?.predictions?.[0]
-                ?.class_name as keyof typeof DIAGNOSIS_CLASS_NAME_ZH_CN
-            ] || '未知病害'}
+            {diagnosis.status === DIAGNOSIS_STATUS.SUCCESS ? (
+              DIAGNOSIS_CLASS_NAME_ZH_CN[
+                diagnosis.diagnosisResult?.predictions?.[0]
+                  ?.class_name as keyof typeof DIAGNOSIS_CLASS_NAME_ZH_CN
+              ] || diagnosis.diagnosisResult?.predictions?.[0]?.class_name || '未知病害'
+            ) : (DIAGNOSIS_STATUS_TEXT[diagnosis.status as keyof typeof DIAGNOSIS_STATUS_TEXT] || '状态未知')}
           </Text>
         </HStack>
+        {diagnosis.status === DIAGNOSIS_STATUS.FAILED && (
+          <Text className="text-typography-600">
+            {getDiagnosisFailureMessage(diagnosis)}
+          </Text>
+        )}
         <HStack space="sm" className="items-center">
           <Icon as={Calendar} size="sm" className="text-typography-500" />
           <Text className="text-typography-500 text-sm">
@@ -217,6 +227,8 @@ const DiagnosisHistoryScreen: React.FC<DiagnosisHistoryProps> = ({
             {new Date(diagnosis.createdAt).toLocaleTimeString()}
           </Text>
         </HStack>
+        {diagnosis.status === DIAGNOSIS_STATUS.SUCCESS &&
+          Number.isFinite(diagnosis.diagnosisResult?.predictions?.[0]?.confidence) && (
         <HStack space="sm" className="items-center">
           <Icon as={Info} size="sm" className="text-typography-500" />
           <Text className="text-typography-500 text-sm">
@@ -228,6 +240,7 @@ const DiagnosisHistoryScreen: React.FC<DiagnosisHistoryProps> = ({
             %
           </Text>
         </HStack>
+        )}
       </VStack>
     </ListItem.Swipeable>
   );

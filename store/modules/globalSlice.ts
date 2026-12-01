@@ -1,5 +1,6 @@
 import {createSlice, PayloadAction} from '@reduxjs/toolkit';
 import {localGet, localSet} from '@/utils';
+import {DEFAULT_API_CONFIG} from '@/api/endpoint';
 
 export interface ThemeConfigProp {
   isDark: boolean;
@@ -20,10 +21,7 @@ const initialState: GlobalState = {
   themeConfig: {
     isDark: false,
   },
-  apiConfig: {
-    baseURL: 'www.mmdxiaoxin.top/api',
-    protocol: 'https',
-  },
+  apiConfig: {...DEFAULT_API_CONFIG},
 };
 
 const globalSlice = createSlice({

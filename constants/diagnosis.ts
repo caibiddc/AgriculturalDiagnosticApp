@@ -1,4 +1,15 @@
 export const DIAGNOSIS_CLASS_NAME_ZH_CN = {
+	// Canonical PlantVillage labels; legacy aliases below remain compatible.
+	"Cherry_(including_sour)___Powdery_mildew": "樱桃白粉病",
+	"Corn_(maize)___Cercospora_leaf_spot Gray_leaf_spot": "玉米灰斑病",
+	"Corn_(maize)___Common_rust_": "玉米普通锈病",
+	"Corn_(maize)___Northern_Leaf_Blight": "玉米大斑病",
+	"Grape___Esca_(Black_Measles)": "葡萄埃斯卡病",
+	"Grape___Leaf_blight_(Isariopsis_Leaf_Spot)": "葡萄叶枯病（Isariopsis）",
+	"Pepper,_bell___Bacterial_spot": "甜椒细菌性叶斑病",
+	"Cherry_(including_sour)___healthy": "健康樱桃",
+	"Corn_(maize)___healthy": "健康玉米",
+	"Pepper,_bell___healthy": "健康甜椒",
 	Tomato___Late_blight: "番茄晚疫病",
 	Tomato___healthy: "健康番茄",
 	Grape___healthy: "健康葡萄",

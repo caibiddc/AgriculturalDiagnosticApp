@@ -1,3 +1,4 @@
+import {logSafeError} from '@/utils/safeLog';
 import {ResUserProfile} from '@/api/interface';
 import {updateUserProfile, uploadAvatar} from '@/api/modules/user';
 import {
@@ -192,7 +193,7 @@ const ProfileModal = forwardRef<ProfileModalRef, ProfileModalProps>(
             </Toast>
           ),
         });
-        console.log('error', error);
+        logSafeError('error', error);
       } finally {
         setSaveLoading(false);
       }

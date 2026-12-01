@@ -1,3 +1,4 @@
+import {logSafeError} from '@/utils/safeLog';
 // ReportHistoryScreen.tsx
 import {DiagnosisFeedback} from '@/api/interface/diagnosis';
 import {
@@ -69,7 +70,7 @@ const FeedbackHistoryScreen: React.FC<FeedbackHistoryProps> = ({
       const response = await getDiagnosisFeedbackList({page: 1, pageSize: 10});
       setFeedbackList(response.data?.list || []);
     } catch (error) {
-      console.error('获取反馈历史失败:', error);
+      logSafeError('获取反馈历史失败:', error);
       toast.show({
         placement: 'top right',
         render: ({id}) => (
@@ -130,7 +131,7 @@ const FeedbackHistoryScreen: React.FC<FeedbackHistoryProps> = ({
         ),
       });
     } catch (error) {
-      console.error('删除失败:', error);
+      logSafeError('删除失败:', error);
       toast.show({
         placement: 'top',
         render: ({id}) => (
@@ -164,7 +165,7 @@ const FeedbackHistoryScreen: React.FC<FeedbackHistoryProps> = ({
         ),
       });
     } catch (error) {
-      console.error('批量删除失败:', error);
+      logSafeError('批量删除失败:', error);
       toast.show({
         placement: 'top',
         render: ({id}) => (

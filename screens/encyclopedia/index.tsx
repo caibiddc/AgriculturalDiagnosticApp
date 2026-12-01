@@ -1,3 +1,4 @@
+import {logSafeError} from '@/utils/safeLog';
 import {Crop, Disease} from '@/api/interface/knowledge';
 import {getCrops} from '@/api/modules/Knowledge/crop';
 import {getKnowledgeList} from '@/api/modules/Knowledge/knowledge';
@@ -27,9 +28,11 @@ import {EncyclopediaScreenProps} from '@/routes/types';
 import {isWeb} from '@gluestack-ui/nativewind-utils/IsWeb';
 import {SearchBar} from '@rneui/themed';
 import clsx from 'clsx';
-import React, {useCallback, useEffect, useState} from 'react';
+import {Search, X} from 'lucide-react-native';
+import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {
   RefreshControl,
+  Pressable,
   SafeAreaView,
   ScrollView,
   StyleSheet,
@@ -41,8 +44,13 @@ const MainContent: React.FC<EncyclopediaScreenProps> = ({navigation}) => {
   const [refreshing, setRefreshing] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [diseaseList, setDiseaseList] = useState<Disease[]>([]);
-  const [page, setPage] = useState(1);
+  const mounted = useRef(true);
+  const toastRef = useRef(toast);
+  toastRef.current = toast;
+  const requestState = useRef({generation: 0, page: 1, hasMore: false,
+    busy: false, controller: null as AbortController | null});
   const [hasMore, setHasMore] = useState(true);
+  const [listError, setListError] = useState('');
   const [crops, setCrops] = useState<Crop[]>([]);
   const [selectedCrop, setSelectedCrop] = useState<number | undefined>();
   const [selectedCropName, setSelectedCropName] = useState<string>('');
@@ -52,39 +60,50 @@ const MainContent: React.FC<EncyclopediaScreenProps> = ({navigation}) => {
   const fetchCrops = async () => {
     try {
       const response = await getCrops();
-      if (response.data) {
+      if (mounted.current && response.data) {
         setCrops(response.data);
       }
     } catch (error) {
-      console.error('获取作物列表失败:', error);
+      logSafeError('获取作物列表失败:', error);
     }
   };
 
-  const fetchDiseaseList = async (isLoadMore = false) => {
+  const fetchDiseaseList = useCallback(async (isLoadMore = false): Promise<boolean> => {
+    const state = requestState.current;
+    if (isLoadMore && (state.busy || !state.hasMore)) return false;
+    if (!isLoadMore) {
+      state.controller?.abort();
+      state.generation++;
+      state.page = 1;
+      state.hasMore = false;
+      setHasMore(false);
+      setDiseaseList([]);
+    }
+    const generation = state.generation;
+    const controller = new AbortController();
+    state.controller = controller;
+    state.busy = true;
+    setListError('');
+    setIsLoading(true);
+    const requestedPage = isLoadMore ? state.page + 1 : 1;
+    const current = () => mounted.current && generation === state.generation && state.controller === controller;
     try {
-      if (!isLoadMore) {
-        setIsLoading(true);
-      }
       const response = await getKnowledgeList({
-        page: isLoadMore ? page + 1 : 1,
-        pageSize: 12,
-        cropId: selectedCrop,
-        keyword: searchKeyword,
-      });
+        page: requestedPage, pageSize: 12, cropId: selectedCrop, keyword: searchKeyword,
+      }, {signal: controller.signal});
+      if (!current()) return false;
       const list = response?.data?.list;
-      if (list) {
-        if (isLoadMore) {
-          setDiseaseList(prev => [...prev, ...list]);
-          setPage(prev => prev + 1);
-        } else {
-          setDiseaseList(list);
-          setPage(1);
-        }
-        setHasMore(list.length === 12);
-      }
+      if (!Array.isArray(list)) throw new Error('Invalid knowledge list response');
+      setDiseaseList(previous => isLoadMore ? [...previous, ...list] : list);
+      state.page = requestedPage;
+      state.hasMore = list.length === 12;
+      setHasMore(state.hasMore);
+      return true;
     } catch (error) {
-      console.error('获取病害知识失败:', error);
-      toast.show({
+      if (!current() || controller.signal.aborted) return false;
+      setListError('获取病害知识失败，请重试。');
+      logSafeError('获取病害知识失败:', error);
+      toastRef.current.show({
         placement: 'top right',
         render: ({id}) => (
           <Toast nativeID={id} variant="solid" action="error">
@@ -92,25 +111,35 @@ const MainContent: React.FC<EncyclopediaScreenProps> = ({navigation}) => {
           </Toast>
         ),
       });
+      return false;
     } finally {
-      setIsLoading(false);
-      setRefreshing(false);
+      if (current()) {
+        state.busy = false;
+        setIsLoading(false);
+        setRefreshing(false);
+      }
     }
-  };
+  }, [selectedCrop, searchKeyword]);
 
   useEffect(() => {
+    mounted.current = true;
     fetchCrops();
+    return () => {mounted.current = false;};
   }, []);
 
   useEffect(() => {
-    fetchDiseaseList();
-  }, [selectedCrop, searchKeyword]);
+    void fetchDiseaseList();
+    return () => {
+      requestState.current.generation++;
+      requestState.current.controller?.abort();
+    };
+  }, [fetchDiseaseList]);
 
   const onRefresh = async () => {
     setRefreshing(true);
-    try {
-      await fetchDiseaseList();
-      toast.show({
+    const succeeded = await fetchDiseaseList();
+    if (succeeded && mounted.current) {
+      toastRef.current.show({
         placement: 'top right',
         render: ({id}) => (
           <Toast nativeID={id} variant="solid" action="success">
@@ -118,16 +147,10 @@ const MainContent: React.FC<EncyclopediaScreenProps> = ({navigation}) => {
           </Toast>
         ),
       });
-    } catch (error) {
-      console.error('刷新失败:', error);
     }
   };
 
-  const onEndReached = useCallback(() => {
-    if (!isLoading && hasMore) {
-      fetchDiseaseList(true);
-    }
-  }, [isLoading, hasMore]);
+  const onEndReached = () => {void fetchDiseaseList(true);};
 
   const handleSearch = () => {
     setSearchKeyword(tempSearchKeyword);
@@ -150,7 +173,7 @@ const MainContent: React.FC<EncyclopediaScreenProps> = ({navigation}) => {
     }
   };
 
-  const Header: React.FC = () => {
+  const renderHeader = () => {
     return (
       <VStack
         space="md"
@@ -202,6 +225,14 @@ const MainContent: React.FC<EncyclopediaScreenProps> = ({navigation}) => {
             inputContainerStyle={styles.searchBarInputContainer}
             onSubmitEditing={handleSearch}
             onCancel={handleCancel}
+            onClear={handleCancel}
+            searchIcon={<Search size={18} color="#9ca3af" />}
+            clearIcon={tempSearchKeyword ? (
+              <Pressable onPress={handleCancel} hitSlop={8}
+                accessibilityRole="button" accessibilityLabel="清除搜索">
+                <X size={18} color="#9ca3af" />
+              </Pressable>
+            ) : false}
             showCancel
           />
         </View>
@@ -231,7 +262,7 @@ const MainContent: React.FC<EncyclopediaScreenProps> = ({navigation}) => {
       }}
       scrollEventThrottle={400}>
       <Box className="bg-background-50">
-        <Header />
+        {renderHeader()}
       </Box>
       <Box className="bg-background-0">
         <Grid
@@ -263,6 +294,20 @@ const MainContent: React.FC<EncyclopediaScreenProps> = ({navigation}) => {
         {isLoading && (
           <View className="py-4 items-center">
             <Text>加载中...</Text>
+          </View>
+        )}
+        {!isLoading && listError && (
+          <View className="py-4 items-center">
+            <Text>{listError}</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel="重新加载病害列表"
+              onPress={() => {void fetchDiseaseList(diseaseList.length > 0);}}>
+              <Text>重新加载</Text>
+            </Pressable>
+          </View>
+        )}
+        {!isLoading && !listError && diseaseList.length === 0 && (
+          <View className="py-4 items-center">
+            <Text>未找到匹配的病害</Text>
           </View>
         )}
         {!hasMore && diseaseList.length > 0 && (

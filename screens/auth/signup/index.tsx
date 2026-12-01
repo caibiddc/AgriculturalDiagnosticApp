@@ -35,107 +35,45 @@ import {Link} from '@react-navigation/native';
 import {AlertTriangle} from 'lucide-react-native';
 import React, {useState} from 'react';
 import {Controller, useForm} from 'react-hook-form';
-import {z} from 'zod';
 import {AuthLayout} from '../../../components/layout/AuthLayout';
 
-const signUpSchema = z.object({
-  email: z.string().min(1, '邮箱是必填项').email('请输入有效的邮箱地址'),
-  password: z
-    .string()
-    .min(6, '密码必须至少为6个字符')
-    .regex(new RegExp('.*[A-Z].*'), '密码中必须包含一个大写字母')
-    .regex(new RegExp('.*[a-z].*'), '密码中必须包含一个小写字母')
-    .regex(new RegExp('.*\\d.*'), '密码中必须包含一个数字')
-    .regex(
-      new RegExp('.*[`~<>?,./!@#$%^&*()\\-_+="\'|{}\\[\\];:\\\\].*'),
-      '密码中必须包含一个特殊字符',
-    ),
-  confirmpassword: z
-    .string()
-    .min(6, '密码必须至少为6个字符')
-    .regex(new RegExp('.*[A-Z].*'), '密码中必须包含一个大写字母')
-    .regex(new RegExp('.*[a-z].*'), '密码中必须包含一个小写字母')
-    .regex(new RegExp('.*\\d.*'), '密码中必须包含一个数字')
-    .regex(
-      new RegExp('.*[`~<>?,./!@#$%^&*()\\-_+="\'|{}\\[\\];:\\\\].*'),
-      '密码中必须包含一个特殊字符',
-    ),
-  rememberme: z.boolean().optional(),
-});
-type SignUpSchemaType = z.infer<typeof signUpSchema>;
+import {RegistrationForm, registrationError, registrationSchema} from '../../../utils/registration';
 
 const SignUpWithLeftBackground: React.FC<SignUpProps> = ({navigation}) => {
   const {
     control,
     handleSubmit,
     reset,
-    formState: {errors},
-  } = useForm<SignUpSchemaType>({
-    resolver: zodResolver(signUpSchema),
+    formState: {errors, isSubmitting},
+  } = useForm<RegistrationForm>({
+    resolver: zodResolver(registrationSchema),
   });
   const toast = useToast();
 
-  const onSubmit = async (data: SignUpSchemaType) => {
-    if (data.password === data.confirmpassword) {
-      try {
-        // 注册
-        const response = await registerApi({
-          email: data.email,
-          password: data.password,
-        });
+  const [submitError, setSubmitError] = useState('');
 
-        if (response.code !== 201) {
-          toast.show({
-            placement: 'bottom right',
-            render: ({id}) => {
-              return (
-                <Toast nativeID={id} variant="solid" action="error">
-                  <ToastTitle>注册失败</ToastTitle>
-                </Toast>
-              );
-            },
-          });
-          return;
-        }
-
-        toast.show({
-          placement: 'bottom right',
-          render: ({id}) => {
-            return (
-              <Toast nativeID={id} variant="solid" action="success">
-                <ToastTitle>注册成功！</ToastTitle>
-              </Toast>
-            );
-          },
-        });
-        navigation.pop();
-        reset();
-      } catch (error: any) {
-        toast.show({
-          placement: 'bottom right',
-          render: ({id}) => {
-            return (
-              <Toast nativeID={id} variant="solid" action="error">
-                <ToastTitle>{error.response.data.message}</ToastTitle>
-              </Toast>
-            );
-          },
-        });
+  const onSubmit = async ({email, password}: RegistrationForm) => {
+    setSubmitError('');
+    try {
+      const response = await registerApi({email, password});
+      if (response.code !== 201) {
+        setSubmitError(registrationError(response));
+        return;
       }
-    } else {
       toast.show({
-        placement: 'bottom right',
-        render: ({id}) => {
-          return (
-            <Toast nativeID={id} variant="solid" action="error">
-              <ToastTitle>密码不匹配</ToastTitle>
-            </Toast>
-          );
-        },
+        placement: 'top',
+        render: ({id}) => (
+          <Toast nativeID={id} variant="solid" action="success">
+            <ToastTitle>{response.message || '注册成功，请登录'}</ToastTitle>
+          </Toast>
+        ),
       });
+      reset();
+      navigation.popTo('SignIn');
+    } catch (error) {
+      setSubmitError(registrationError(error));
     }
   };
-
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
@@ -181,21 +119,14 @@ const SignUpWithLeftBackground: React.FC<SignUpProps> = ({navigation}) => {
               name="email"
               defaultValue=""
               control={control}
-              rules={{
-                validate: async value => {
-                  try {
-                    await signUpSchema.parseAsync({email: value});
-                    return true;
-                  } catch (error: any) {
-                    return error.message;
-                  }
-                },
-              }}
               render={({field: {onChange, onBlur, value}}) => (
                 <Input>
                   <InputField
                     className="text-sm"
                     placeholder="请输入邮箱"
+                    keyboardType="email-address"
+                    autoCapitalize="none"
+                    autoCorrect={false}
                     type="text"
                     value={value}
                     onChangeText={onChange}
@@ -220,18 +151,6 @@ const SignUpWithLeftBackground: React.FC<SignUpProps> = ({navigation}) => {
               defaultValue=""
               name="password"
               control={control}
-              rules={{
-                validate: async value => {
-                  try {
-                    await signUpSchema.parseAsync({
-                      password: value,
-                    });
-                    return true;
-                  } catch (error: any) {
-                    return error.message;
-                  }
-                },
-              }}
               render={({field: {onChange, onBlur, value}}) => (
                 <Input>
                   <InputField
@@ -264,18 +183,6 @@ const SignUpWithLeftBackground: React.FC<SignUpProps> = ({navigation}) => {
               defaultValue=""
               name="confirmpassword"
               control={control}
-              rules={{
-                validate: async value => {
-                  try {
-                    await signUpSchema.parseAsync({
-                      password: value,
-                    });
-                    return true;
-                  } catch (error: any) {
-                    return error.message;
-                  }
-                },
-              }}
               render={({field: {onChange, onBlur, value}}) => (
                 <Input>
                   <InputField
@@ -304,16 +211,16 @@ const SignUpWithLeftBackground: React.FC<SignUpProps> = ({navigation}) => {
           </FormControl>
 
           <Controller
-            name="rememberme"
+            name="acceptTerms"
             defaultValue={false}
             control={control}
             render={({field: {onChange, value}}) => (
               <Checkbox
                 size="sm"
-                value="记住我"
+                value="同意使用条款和隐私政策"
                 isChecked={value}
                 onChange={onChange}
-                aria-label="记住我">
+                accessibilityLabel="我接受使用条款和隐私政策">
                 <CheckboxIndicator>
                   <CheckboxIcon as={CheckIcon} />
                 </CheckboxIndicator>
@@ -324,8 +231,9 @@ const SignUpWithLeftBackground: React.FC<SignUpProps> = ({navigation}) => {
         </VStack>
 
         <VStack className="w-full my-7" space="lg">
-          <Button className="w-full" onPress={handleSubmit(onSubmit)}>
-            <ButtonText className="font-medium">注册</ButtonText>
+          {!!submitError && <Text accessibilityRole="alert" className="text-error-700">{submitError}</Text>}
+          <Button className="w-full" isDisabled={isSubmitting} onPress={handleSubmit(onSubmit, () => setSubmitError(''))}>
+            <ButtonText className="font-medium">{isSubmitting ? '正在注册' : '注册'}</ButtonText>
           </Button>
         </VStack>
         <HStack className="self-center" space="sm">

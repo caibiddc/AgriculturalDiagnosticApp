@@ -1,6 +1,7 @@
 import {DiagnosisHistory} from '@/api/interface';
 import {DIAGNOSIS_STATUS_COLOR} from '@/constants';
 import {DIAGNOSIS_STATUS_TEXT} from '@/constants/status';
+import {getDiagnosisFailureMessage} from '@/utils/diagnosisFailure';
 import clsx from 'clsx';
 import dayjs from 'dayjs';
 import 'dayjs/locale/zh-cn';
@@ -73,7 +74,11 @@ const DiagnosisHistoryList: React.FC<DiagnosisHistoryListProps> = ({
                 'active:bg-background-50',
                 'shadow-sm',
               )}>
-              <FilePreviewCard fileId={diagnosis?.fileId} />
+              <FilePreviewCard
+                fileId={diagnosis.fileId}
+                result={diagnosis.status === 'success' ? diagnosis.diagnosisResult : null}
+                thumbnail
+              />
               <VStack className="flex-1 ml-4" space="sm">
                 <HStack className="items-center justify-between">
                   <Text
@@ -95,7 +100,7 @@ const DiagnosisHistoryList: React.FC<DiagnosisHistoryListProps> = ({
                   </Text>
                 </HStack>
                 <Text className="text-typography-700 text-base font-medium">
-                  点击查看诊断详情
+                  {getDiagnosisFailureMessage(diagnosis) || '点击查看诊断详情'}
                 </Text>
               </VStack>
               <Icon

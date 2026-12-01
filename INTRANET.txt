@@ -1,0 +1,42 @@
+Android test builds and verification
+
+API defaults to https://plantdiag.nwafu.edu.cn/api. A saved user server setting
+is preserved and is read on every request after storage hydration. Existing
+installations can change it under Profile > System settings: select HTTPS,
+enter plantdiag.nwafu.edu.cn/api and save. New installations need no API setup.
+The intranet build allows cleartext HTTP only to 172.16.0.168. Other destinations
+use Android's secure default. Change this domain deliberately if the school
+changes the server IP. No tokens or database credentials are compiled into APKs.
+
+Install: npm ci
+Tests: npm test -- --runInBand
+Android prerequisites: Node 22, JDK 17, SDK 35, Build Tools 35/34, NDK
+27.1.12297006, CMake 3.22.1, Gradle 8.10.2 (wrapper checksum enforced).
+Build: cd android && ./gradlew assembleIntranet --no-daemon
+For the tested arm64 build: add -PreactNativeArchitectures=arm64-v8a.
+This build includes its JS bundle and uses the debug signing key for internal
+testing. It does not require Metro. Production release signing stays separate.
+
+When the server cannot download a dependency, download its original Maven
+artifact locally, verify its published metadata/checksum, transfer it offline
+and supply a local Maven repository with a Gradle init script. Do not disable
+TLS verification or route around school network controls.
+
+Regression coverage includes API endpoint composition, external AbortSignal,
+pre-cancelled requests, weak-network probe failure, independent multipart
+uploads and the App shell. Passing these tests does not establish physical
+camera, gallery, radio-network or real-device UI behavior.
+Server API login/upload/task/status were verified with real HTTP requests.
+Real Android/iOS device tests remain unverified unless separately recorded.
+
+Emulator build: ./gradlew assembleEmulator -PreactNativeArchitectures=x86_64
+The emulator variant uses application ID com.agriculturaldiagnosticapp.emulator,
+bundles JS and allows cleartext only to the Android host alias 10.0.2.2.
+Its default endpoint is also the school HTTPS domain. For optional intranet
+testing, configure http://10.0.2.2:8180/api; in that case the host must provide
+the existing SSH API forward (Windows) or loopback API bridge (Linux).
+The school's Linux host supports KVM and runs the installed Android 11 AVD.
+Local browser access uses SSH forwarding to a loopback-only Android screen
+viewer; this displays and controls the real native app, not a web conversion.
+Windows SDK/emulator are installed as well; local execution needs BIOS VT-x
+and Windows Hypervisor Platform. It was not successfully booted in software mode.
